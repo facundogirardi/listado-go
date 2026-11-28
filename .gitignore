@@ -1,0 +1,6 @@
+# Salidas generadas por el programa (se regeneran con: go run .)
+salida/
+
+# Binarios y temporales
+*.exe
+*.tmp

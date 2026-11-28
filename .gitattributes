@@ -1,0 +1,2 @@
+# Los archivos de datos de ancho fijo se guardan tal cual (sin convertir fin de linea).
+datos/*.txt -text
