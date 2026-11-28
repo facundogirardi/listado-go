@@ -8,7 +8,8 @@ package main
 //               generar ninguna salida.
 //
 //   2. VALIDAR  (validar)      Valida cada detalle y le asigna sus errores.
-//               Si NO se ordena, controla ademas la secuencia por sucursal
+//               Rechaza los movimientos con fecha posterior a la fecha de
+//               proceso (E016). Si NO se ordena, controla la secuencia por sucursal
 //               (E014). Despues separa los aceptados y, si se pidio, los
 //               ordena por sucursal (aceptadosEnOrden).
 //
@@ -34,6 +35,7 @@ import (
 	"sort"
 	"strconv"
 	"strings"
+	"time"
 )
 
 // lineaLeida es un registro de detalle tal como se leyo del archivo.
@@ -130,9 +132,11 @@ func leerEntrada(ruta string, cod Codificacion) (Header, []lineaLeida, error) {
 // ETAPA 2: VALIDAR Y ORDENAR
 // =====================================================================
 
-// validar valida cada detalle. Si ordenar es false, ademas exige que los
-// aceptados vengan ordenados por sucursal y rechaza los que no (E014).
-func validar(detalles []lineaLeida, ordenar bool) []*resultado {
+// validar valida cada detalle:
+//   - formato y reglas del registro (ParsearRegistro),
+//   - que la fecha del movimiento no sea posterior a fechaProceso (E016),
+//   - si ordenar es false, que los aceptados vengan ordenados por sucursal (E014).
+func validar(detalles []lineaLeida, ordenar bool, fechaProceso time.Time) []*resultado {
 	resultados := make([]*resultado, len(detalles))
 	for i, d := range detalles {
 		r := &resultado{nro: d.nro, texto: d.texto}
@@ -140,6 +144,13 @@ func validar(detalles []lineaLeida, ordenar bool) []*resultado {
 			r.errores = []*ErrorValidacion{nuevoError(CodCodificacion, "")}
 		} else {
 			r.reg, r.errores = ParsearRegistro(d.texto)
+
+			// Regla de negocio: no se aceptan movimientos futuros. Solo se
+			// controla si la fecha tiene formato valido (si no, ya tiene E006).
+			if !r.reg.Fecha.IsZero() && r.reg.Fecha.After(fechaProceso) {
+				r.errores = append(r.errores, nuevoError(CodFechaFutura, "movimiento %s, proceso %s",
+					r.reg.Fecha.Format("02/01/2006"), fechaProceso.Format("02/01/2006")))
+			}
 		}
 		resultados[i] = r
 	}
@@ -187,7 +198,10 @@ func aceptadosEnOrden(resultados []*resultado, ordenar bool) []*resultado {
 // procesar ejecuta las tres etapas. Devuelve las estadisticas o un error
 // grave (F0xx). Si devuelve error no queda ninguna salida nueva: los
 // archivos se graban como .tmp y se borran si algo falla.
-func procesar(rutaEntrada, dirSalida string, lineasPorHoja int, cod Codificacion, ordenar bool) (est Estadisticas, err error) {
+//
+// fechaProceso es la fecha recibida por el parametro obligatorio -fecha:
+// se imprime en el listado y los movimientos posteriores se rechazan (E016).
+func procesar(rutaEntrada, dirSalida string, lineasPorHoja int, cod Codificacion, ordenar bool, fechaProceso time.Time) (est Estadisticas, err error) {
 	est.RechazosPorCodigo = map[string]int{}
 
 	// ----- Etapa 1 -----
@@ -197,8 +211,11 @@ func procesar(rutaEntrada, dirSalida string, lineasPorHoja int, cod Codificacion
 	}
 	est.Leidos = len(detalles)
 
+	log.Printf("FECHA DE PROCESO %s (parametro -fecha); fecha del header %s",
+		fechaProceso.Format("02/01/2006"), header.FechaProceso.Format("02/01/2006"))
+
 	// ----- Etapa 2 -----
-	resultados := validar(detalles, ordenar)
+	resultados := validar(detalles, ordenar, fechaProceso)
 	aceptados := aceptadosEnOrden(resultados, ordenar)
 	if ordenar {
 		log.Printf("ORDEN aceptados ordenados por sucursal")
@@ -248,7 +265,7 @@ func procesar(rutaEntrada, dirSalida string, lineasPorHoja int, cod Codificacion
 	}
 
 	// ----- listado.txt y aceptados.txt (orden por sucursal) -----
-	listado := NuevoListado(salListado, lineasPorHoja, header.FechaProceso)
+	listado := NuevoListado(salListado, lineasPorHoja, fechaProceso)
 	var (
 		hayAnterior  bool    // ya se imprimio al menos un aceptado
 		sucAnterior  int     // clave del corte de control

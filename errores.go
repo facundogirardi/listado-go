@@ -37,6 +37,7 @@ const (
 	CodTipoInvalido    = "E013"
 	CodSecuencia       = "E014"
 	CodCodificacion    = "E015"
+	CodFechaFutura     = "E016"
 )
 
 // Errores de archivo (fatales)
@@ -68,6 +69,7 @@ var catalogo = map[string]string{
 	CodTipoInvalido:    "tipo de movimiento invalido (se espera C o D)",
 	CodSecuencia:       "registro fuera de secuencia por sucursal",
 	CodCodificacion:    "caracteres invalidos para la codificacion indicada",
+	CodFechaFutura:     "fecha posterior a la fecha de proceso",
 
 	CodArchivo:         "error de lectura o grabacion de archivos",
 	CodArchivoVacio:    "archivo de entrada vacio",

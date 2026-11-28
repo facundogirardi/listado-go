@@ -27,10 +27,11 @@ Requiere Go 1.22 o superior.
 ```
 git clone https://github.com/facundogirardi/listado-go.git
 cd listado-go
-go run .
+go run . -fecha 20261128
 ```
 
-El programa lee `datos/entrada.txt` y graba las salidas en la carpeta `salida/`.
+El programa lee `datos/entrada.txt` y graba las salidas en la carpeta `salida/`. El parámetro
+`-fecha` (fecha de proceso) es **obligatorio**.
 
 ## Archivos del proyecto
 
@@ -56,6 +57,7 @@ El programa lee `datos/entrada.txt` y graba las salidas en la carpeta `salida/`.
 
 | Parámetro | Por defecto | Descripción |
 |---|---|---|
+| `-fecha` | **obligatorio** | Fecha de proceso en formato `AAAAMMDD`. Se imprime en el listado y se rechazan los movimientos con fecha posterior (E016). Si falta o es inválida: F009 y RC=200 |
 | `-entrada` | `datos/entrada.txt` | Archivo de entrada de ancho fijo |
 | `-salida` | `salida` | Carpeta donde se graban las salidas (se crea si no existe) |
 | `-lineas` | `20` | Líneas por página del listado (mínimo 15) |
@@ -66,12 +68,27 @@ El programa lee `datos/entrada.txt` y graba las salidas en la carpeta `salida/`.
 Ejemplos:
 
 ```
-go run . -lineas 30
-go run . -entrada otro.txt -salida resultados
-go run . -codificacion latin1
-go run . -ordenar=false
+go run . -fecha 20261128
+go run . -fecha 20261128 -lineas 30
+go run . -fecha 20261128 -entrada otro.txt -salida resultados
+go run . -fecha 20261128 -codificacion latin1
+go run . -fecha 20261128 -ordenar=false
 go run . -catalogo
 ```
+
+`-catalogo` es el único caso que no necesita `-fecha`, porque solo muestra la lista de errores y
+termina.
+
+### La fecha de proceso
+
+La fecha la informa quien ejecuta el programa, normalmente el planificador, con la fecha del día
+de negocio. Para reprocesar un día anterior alcanza con pasarle otra fecha.
+
+- **Movimientos futuros:** se rechaza con **E016** todo movimiento cuya fecha sea **posterior** a
+  la fecha de proceso. Los movimientos del mismo día se aceptan.
+- **Listado:** la cabecera muestra esta fecha como `PROCESO:`.
+- **Log:** se registran la fecha del parámetro y la del header. La del header solo se valida en su
+  formato; no se compara con el parámetro.
 
 ## Salidas
 
@@ -109,9 +126,9 @@ Al final del listado:
 ================================================================================
                               TOTAL GENERAL ACEPTADOS (21 movs.)    1.267.330,52
 ================================================================================
-REGISTROS LEIDOS    :     30
+REGISTROS LEIDOS    :     31
 REGISTROS ACEPTADOS :     21
-REGISTROS RECHAZADOS:      9
+REGISTROS RECHAZADOS:     10
 
 RESUMEN DE ERRORES POR CODIGO (detalle en errores.txt / operaciones.csv)
   CODIGO DESCRIPCION                                                    CANTIDAD
@@ -120,7 +137,7 @@ RESUMEN DE ERRORES POR CODIGO (detalle en errores.txt / operaciones.csv)
   ...
 ```
 
-- Cada página empieza con la cabecera: número de hoja, fecha de proceso (del header) y fecha de emisión.
+- Cada página empieza con la cabecera: número de hoja, fecha de proceso (parámetro `-fecha`) y fecha de emisión.
 - Si una sucursal sigue en la página siguiente, se repite como `SUCURSAL: 002 (continuacion)`.
 - Los subtotales, el total general y la tabla de errores nunca quedan partidos entre dos páginas.
 - Las páginas se separan con el carácter de salto de página (form feed, `\f`).
@@ -163,6 +180,7 @@ El proceso tiene tres etapas ([proceso.go](proceso.go)):
         │
  ETAPA 2: VALIDAR Y ORDENAR
    validar cada registro ──► aceptado / rechazado (con sus códigos de error)
+   fecha posterior a -fecha ──► rechazar con E016
    -ordenar=true  ──► ordenar los aceptados por sucursal
    -ordenar=false ──► rechazar con E014 los que vienen fuera de orden
         │
@@ -209,7 +227,8 @@ Cada registro se valida en tres niveles y se informan **todos** sus errores, no 
 1. **Estructura:** que el largo sea exactamente 60 caracteres. Si no lo es, no se puede confiar en
    ninguna posición y no se valida nada más (E001).
 2. **Formato:** que cada campo tenga el formato que corresponde (E002 a E011, E013).
-3. **Negocio:** reglas propias del proceso, por ejemplo que el importe sea mayor a cero (E012).
+3. **Negocio:** reglas propias del proceso. Que el importe sea mayor a cero (E012) y que el
+   movimiento no tenga fecha posterior a la fecha de proceso (E016).
 
 Todos los errores salen de un catálogo único ([errores.go](errores.go)). El mismo código aparece en
 `errores.txt`, en `operaciones.csv`, en el resumen del listado y en el log. Cada error tiene tres
@@ -237,6 +256,7 @@ Se rechaza el registro y el proceso sigue. El programa termina con RC=0.
 | E013 | tipo de movimiento inválido (se espera C o D) |
 | E014 | registro fuera de secuencia por sucursal (solo con `-ordenar=false`) |
 | E015 | caracteres inválidos para la codificación indicada |
+| E016 | fecha posterior a la fecha de proceso (parámetro `-fecha`) |
 
 ### F0xx: errores graves
 
@@ -252,7 +272,7 @@ Se rechaza el archivo completo, no se genera ninguna salida y el programa termin
 | F006 | trailer inválido |
 | F007 | la cantidad del trailer no coincide con lo leído |
 | F008 | hay registros después del trailer |
-| F009 | parámetro inválido |
+| F009 | parámetro inválido (por ejemplo, falta `-fecha` o tiene formato incorrecto) |
 
 **Para agregar un error nuevo:**
 1. Definí la constante en `errores.go`.
@@ -275,22 +295,23 @@ Si se usa un código que no está en el catálogo, el programa se detiene (panic
 El programa escribe por pantalla un log con fecha y hora:
 
 ```
-2026/11/28 13:54:10 INICIO programa LISTADO
-2026/11/28 13:54:10 PARAMETROS entrada=datos/entrada.txt salida=salida lineas=20 codificacion=utf8 ordenar=true
-2026/11/28 13:54:10 HEADER fecha de proceso 28/11/2026
-2026/11/28 13:54:10 TRAILER control OK: 30 registros
-2026/11/28 13:54:10 ORDEN aceptados ordenados por sucursal
-2026/11/28 13:54:10 LEIDOS=30 ACEPTADOS=21 RECHAZADOS=9 TOTAL ACEPTADOS=1.267.330,52
-2026/11/28 13:54:10 SALIDAS en salida: listado.txt, aceptados.txt, errores.txt, operaciones.csv
-2026/11/28 13:54:10 AVISO hubo 9 registros rechazados (ver errores.txt / operaciones.csv)
-2026/11/28 13:54:10 FIN RC=0
+2026/11/28 14:05:27 INICIO programa LISTADO
+2026/11/28 14:05:27 PARAMETROS entrada=datos/entrada.txt salida=salida lineas=20 codificacion=utf8 ordenar=true fecha=20261128
+2026/11/28 14:05:27 HEADER fecha de proceso 28/11/2026
+2026/11/28 14:05:27 TRAILER control OK: 31 registros
+2026/11/28 14:05:27 FECHA DE PROCESO 28/11/2026 (parametro -fecha); fecha del header 28/11/2026
+2026/11/28 14:05:27 ORDEN aceptados ordenados por sucursal
+2026/11/28 14:05:27 LEIDOS=31 ACEPTADOS=21 RECHAZADOS=10 TOTAL ACEPTADOS=1.267.330,52
+2026/11/28 14:05:27 SALIDAS en salida: listado.txt, aceptados.txt, errores.txt, operaciones.csv
+2026/11/28 14:05:27 AVISO hubo 10 registros rechazados (ver errores.txt / operaciones.csv)
+2026/11/28 14:05:27 FIN RC=0
 ```
 
 Con un error grave:
 
 ```
-2026/11/28 13:54:20 ERROR F007 la cantidad del trailer no coincide con lo leido: el trailer informa 31 y se leyeron 30
-2026/11/28 13:54:20 FIN RC=200 (no se generaron salidas)
+2026/11/28 14:05:27 ERROR F009 parametro invalido: falta el parametro obligatorio -fecha AAAAMMDD
+2026/11/28 14:05:27 FIN RC=200 (no se generaron salidas)
 ```
 
 ## Diseños de registro
@@ -354,7 +375,8 @@ Se graba en la misma codificación que la entrada.
 - `main()`:
   1. Lee los parámetros.
   2. Configura el log con fecha y hora.
-  3. Valida los parámetros (si alguno es inválido: F009).
+  3. Valida los parámetros: que `-fecha` esté informada y sea una fecha válida, la codificación y
+     las líneas por página. Si alguno es inválido: F009.
   4. Llama a `procesar()`.
   5. Escribe en el log los contadores y termina con RC=0.
 - `terminarConError()`: escribe el error grave en el log y termina con RC=200.
@@ -367,6 +389,7 @@ Se graba en la misma codificación que la entrada.
     cantidad coincida.
 - `validar()` es la **etapa 2**:
   - Valida cada detalle con `ParsearRegistro()`.
+  - Rechaza con E016 los movimientos con fecha posterior a la fecha de proceso.
   - Si no se ordena, aplica además el control de secuencia (E014).
 - `aceptadosEnOrden()` separa los aceptados y, si corresponde, los ordena por sucursal con un
   ordenamiento estable.
@@ -430,11 +453,13 @@ Se graba en la misma codificación que la entrada.
 No contiene código ejecutable. Es la descripción general del paquete, que se ve con `go doc`.
 
 ### `datos/entrada.txt`: datos de ejemplo
-Header, 30 detalles y trailer. Incluye a propósito:
+Header, 31 detalles y trailer. Incluye a propósito:
 - errores de cada tipo,
 - un registro con 6 errores juntos,
 - un registro fuera de orden, que el programa ordena,
-- un nombre con Ñ.
+- un nombre con Ñ,
+- un movimiento con fecha futura (15/12/2026), que se rechaza con E016 al correr con
+  `-fecha 20261128`.
 
 ## Pruebas
 
@@ -452,6 +477,7 @@ go test -v
 | `TestProcesoCorrecto` | Proceso completo: contadores, las 4 salidas, sin temporales, contenido del CSV |
 | `TestOrdenar` | Ordenamiento estable de `aceptados.txt` y CSV en orden original |
 | `TestSinOrdenarExigeSecuencia` | Con `-ordenar=false`, rechazo con E014 |
+| `TestFechaFutura` | Rechazo con E016 de un movimiento posterior a la fecha de proceso, y que cambiando la fecha se acepte |
 | `TestTrailerNoCoincide` | F007 y que no quede ninguna salida |
 | `TestErroresDeArchivo` | Archivo vacío, sin header, sin trailer, registros después del trailer |
 | `TestLatin1` | Lectura y grabación en Latin-1, y rechazo E015 si se lee con la codificación equivocada |

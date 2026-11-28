@@ -10,6 +10,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 )
 
 func detalle(legajo, nombre, suc, fecha, importe, tipo string) string {
@@ -34,8 +35,39 @@ func correrCon(t *testing.T, contenido []byte, cod Codificacion, ordenar bool) (
 		t.Fatal(err)
 	}
 	salida := filepath.Join(dir, "salida")
-	est, err := procesar(ruta, salida, 20, cod, ordenar)
+	est, err := procesar(ruta, salida, 20, cod, ordenar, fechaPrueba)
 	return est, salida, err
+}
+
+// fechaPrueba es la fecha de proceso (-fecha) que usan las pruebas: 28/11/2026.
+var fechaPrueba = time.Date(2026, 11, 28, 0, 0, 0, 0, time.UTC)
+
+func TestFechaFutura(t *testing.T) {
+	entrada := lineas(
+		header(),
+		detalle("000001", "HOY", "001", "20261128", "10,00", "C"),
+		detalle("000002", "MANANA", "001", "20261129", "20,00", "C"),
+		trailer(2),
+	)
+
+	// Con -fecha 28/11/2026: el movimiento del 29/11 es futuro y se rechaza.
+	est, _, err := correr(t, entrada, UTF8)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if est.Aceptados != 1 || est.RechazosPorCodigo[CodFechaFutura] != 1 {
+		t.Errorf("se esperaba 1 aceptado y 1 %s: %+v", CodFechaFutura, est)
+	}
+
+	// Con -fecha 30/11/2026: ninguno es futuro.
+	dir := t.TempDir()
+	ruta := filepath.Join(dir, "entrada.txt")
+	os.WriteFile(ruta, entrada, 0o644)
+	fecha := time.Date(2026, 11, 30, 0, 0, 0, 0, time.UTC)
+	est, err = procesar(ruta, filepath.Join(dir, "salida"), 20, UTF8, true, fecha)
+	if err != nil || est.Aceptados != 2 {
+		t.Errorf("con -fecha 20261130 se esperaban 2 aceptados: %v %+v", err, est)
+	}
 }
 
 // Entrada desordenada: 002, 001, 002, 001.

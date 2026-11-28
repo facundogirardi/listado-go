@@ -29,4 +29,5 @@ ABC                                 01A2026             abcZ
 000307SILVA MARCELA                 00320261126     1000,00C
 000308NUÑEZ GABRIEL                 00320261127      330,30C
 000309LUNA JIMENA                   00320261128       90,00C
-TRL000000030                                                
+000310VEGA ANDRES                   00320261215      250,00C
+TRL000000031                                                

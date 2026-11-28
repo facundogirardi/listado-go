@@ -13,6 +13,7 @@ import (
 	"flag"
 	"log"
 	"os"
+	"time"
 )
 
 // Codigos de retorno para el planificador (Control-M, cron, etc.).
@@ -31,6 +32,7 @@ func main() {
 	lineas := flag.Int("lineas", 20, "lineas por hoja del listado (minimo 15)")
 	codif := flag.String("codificacion", "utf8", "codificacion de la entrada y de aceptados.txt: utf8 o latin1")
 	ordenar := flag.Bool("ordenar", true, "ordena los aceptados por sucursal; con -ordenar=false se exige la entrada ordenada (E014)")
+	fecha := flag.String("fecha", "", "OBLIGATORIO: fecha de proceso AAAAMMDD (se rechazan los movimientos posteriores)")
 	verCatalogo := flag.Bool("catalogo", false, "muestra el catalogo de codigos de error y termina")
 	flag.Parse()
 
@@ -44,8 +46,8 @@ func main() {
 	log.SetFlags(log.Ldate | log.Ltime)
 
 	log.Print("INICIO programa LISTADO")
-	log.Printf("PARAMETROS entrada=%s salida=%s lineas=%d codificacion=%s ordenar=%t",
-		*entrada, *dirSalida, *lineas, *codif, *ordenar)
+	log.Printf("PARAMETROS entrada=%s salida=%s lineas=%d codificacion=%s ordenar=%t fecha=%s",
+		*entrada, *dirSalida, *lineas, *codif, *ordenar, *fecha)
 
 	cod, err := ParsearCodificacion(*codif)
 	if err != nil {
@@ -55,7 +57,17 @@ func main() {
 		terminarConError(nuevoError(CodParametro, "lineas por hoja debe ser al menos 15, se indico %d", *lineas))
 	}
 
-	est, err := procesar(*entrada, *dirSalida, *lineas, cod, *ordenar)
+	// La fecha de proceso es OBLIGATORIA: sin ella no se puede saber que
+	// movimientos son futuros.
+	if *fecha == "" {
+		terminarConError(nuevoError(CodParametro, "falta el parametro obligatorio -fecha AAAAMMDD"))
+	}
+	fechaProceso, err := time.Parse("20060102", *fecha)
+	if err != nil {
+		terminarConError(nuevoError(CodParametro, "fecha %q invalida, se espera AAAAMMDD", *fecha))
+	}
+
+	est, err := procesar(*entrada, *dirSalida, *lineas, cod, *ordenar, fechaProceso)
 	if err != nil {
 		terminarConError(err)
 	}

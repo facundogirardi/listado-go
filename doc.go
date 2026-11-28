@@ -20,7 +20,8 @@
 //  1. LEER: lee el archivo completo, valida el header y controla que el
 //     trailer exista y que su cantidad coincida. Si algo falla se rechaza el
 //     archivo antes de generar ninguna salida.
-//  2. VALIDAR: valida cada registro. Con -ordenar (por defecto) ordena los
+//  2. VALIDAR: valida cada registro y rechaza los movimientos con fecha
+//     posterior a la fecha de proceso (E016). Con -ordenar (por defecto) ordena los
 //     aceptados por sucursal; con -ordenar=false exige que vengan ordenados
 //     y rechaza los que no (E014).
 //  3. GRABAR: errores.txt y operaciones.csv en el orden original del archivo;
@@ -54,11 +55,14 @@
 //
 // # Uso
 //
-//	go run .                                   (valores por defecto)
-//	go run . -lineas 30                        (30 lineas por hoja, minimo 15)
-//	go run . -entrada otro.txt -salida out     (otros archivos)
-//	go run . -codificacion latin1              (entrada en Latin-1)
-//	go run . -ordenar=false                    (exigir entrada ordenada)
-//	go run . -catalogo                         (lista los codigos de error)
-//	go test -v                                 (corre las pruebas)
+// El parametro -fecha (fecha de proceso, AAAAMMDD) es OBLIGATORIO. Si falta
+// o es invalido el programa termina con F009 y RC=200.
+//
+//	go run . -fecha 20261128                          (valores por defecto)
+//	go run . -fecha 20261128 -lineas 30               (30 lineas por hoja, minimo 15)
+//	go run . -fecha 20261128 -entrada x.txt -salida o (otros archivos)
+//	go run . -fecha 20261128 -codificacion latin1     (entrada en Latin-1)
+//	go run . -fecha 20261128 -ordenar=false           (exigir entrada ordenada)
+//	go run . -catalogo                                (lista los codigos de error)
+//	go test -v                                        (corre las pruebas)
 package main
