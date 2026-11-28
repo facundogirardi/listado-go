@@ -5,7 +5,7 @@ package main
 // Sirven para detectar archivos incompletos o equivocados. Por ejemplo, si
 // la transferencia se corto a la mitad, falta el trailer. Si la cantidad del
 // trailer no coincide con lo leido, se perdieron o sobran registros.
-// En esos casos se rechaza el ARCHIVO COMPLETO (errores F0xx, RC=8).
+// En esos casos se rechaza el ARCHIVO COMPLETO (errores F0xx, RC=200).
 //
 // ---------------------------------------------------------------------
 // LAYOUT HEADER (60 posiciones)

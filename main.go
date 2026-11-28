@@ -24,10 +24,13 @@ import (
 )
 
 // Codigos de retorno para el planificador (Control-M, cron, etc.).
+//
+// Los registros rechazados (E0xx) NO cambian el RC: son parte normal del
+// proceso y quedan informados en errores.txt, operaciones.csv y el listado.
+// Solo un error grave (F0xx) hace terminar con error.
 const (
-	rcOK          = 0 // proceso correcto, sin rechazos
-	rcConRechazos = 4 // proceso correcto, pero hubo registros rechazados (E0xx)
-	rcError       = 8 // archivo rechazado o error grave (F0xx): no se generan salidas
+	rcOK    = 0   // proceso correcto (haya o no registros rechazados)
+	rcError = 200 // error grave (F0xx): archivo rechazado, no se generan salidas
 )
 
 func main() {
@@ -67,12 +70,11 @@ func main() {
 		est.Leidos, est.Aceptados, est.Rechazados, est.TotalGeneral.Editado())
 	log.Printf("SALIDAS en %s: listado.txt, aceptados.txt, errores.txt, operaciones.csv", *dirSalida)
 
-	rc := rcOK
 	if est.Rechazados > 0 {
-		rc = rcConRechazos
+		log.Printf("AVISO hubo %d registros rechazados (ver errores.txt / operaciones.csv)", est.Rechazados)
 	}
-	log.Printf("FIN RC=%d", rc)
-	os.Exit(rc)
+	log.Printf("FIN RC=%d", rcOK)
+	os.Exit(rcOK)
 }
 
 func terminarConError(err error) {

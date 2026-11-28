@@ -26,15 +26,14 @@
 //
 // # Codigos de retorno (RC)
 //
-//	0  todo correcto
-//	4  correcto, pero hubo registros rechazados (E0xx)
-//	8  archivo rechazado o error grave (F0xx); no se generaron salidas
+//	0    proceso correcto, haya o no registros rechazados (E0xx)
+//	200  error grave (F0xx): archivo rechazado, no se generaron salidas
 //
 // # Flujo
 //
 //	OPEN entrada y salidas (temporales .tmp)
 //	  |
-//	READ header ---- invalido ----> F003/F004, RC=8
+//	READ header ---- invalido ----> F003/F004, RC=200
 //	  |
 //	READ detalle  <------------------------------------+
 //	  |                                                |
@@ -49,10 +48,10 @@
 //	                 aceptados.txt, operaciones.csv    |
 //	                 acumular totales -----------------+
 //	  |
-//	AT END: falta trailer o cantidad distinta -> F005/F007, RC=8
+//	AT END: falta trailer o cantidad distinta -> F005/F007, RC=200
 //	  |
 //	ultimo subtotal, total general, resumen de errores
-//	CLOSE: renombrar .tmp a definitivos, RC=0 o 4
+//	CLOSE: renombrar .tmp a definitivos, RC=0
 //
 // # Archivos del codigo
 //

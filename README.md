@@ -32,11 +32,10 @@ go doc -all                           # muestra la documentación del código
 
 | RC | Significado |
 |----|-------------|
-| 0  | Todo correcto |
-| 4  | Correcto, pero hubo registros rechazados (errores `E0xx`) |
-| 8  | Archivo rechazado o error grave (errores `F0xx`). **No se genera ninguna salida** |
+| 0   | Proceso correcto, **haya o no registros rechazados** (errores `E0xx`). Los rechazos quedan informados en `errores.txt`, `operaciones.csv`, el listado y el log |
+| 200 | Error grave (errores `F0xx`): se rechaza el archivo. **No se genera ninguna salida** |
 
-> `go run` informa `exit status 4` pero hacia afuera siempre devuelve 1. Para ver el RC real
+> `go run` informa `exit status 200` pero hacia afuera siempre devuelve 1. Para ver el RC real
 > compilá y ejecutá el programa: `go build -o listado.exe .` y después `.\listado.exe`
 > y `echo $LASTEXITCODE`.
 
@@ -51,7 +50,8 @@ planificador:
 2026/11/28 13:38:15 HEADER fecha de proceso 28/11/2026
 2026/11/28 13:38:15 TRAILER control OK: 30 registros
 2026/11/28 13:38:15 LEIDOS=30 ACEPTADOS=20 RECHAZADOS=10 TOTAL ACEPTADOS=1.266.830,52
-2026/11/28 13:38:15 FIN RC=4
+2026/11/28 13:38:15 AVISO hubo 10 registros rechazados (ver errores.txt / operaciones.csv)
+2026/11/28 13:38:15 FIN RC=0
 ```
 
 ## Catálogo de errores
@@ -59,7 +59,7 @@ planificador:
 Todos los errores salen de un catálogo único ([errores.go](errores.go)). El mismo código aparece
 en `errores.txt`, en `operaciones.csv`, en el resumen del listado y en el log.
 
-**E0xx: se rechaza el registro y el proceso sigue (RC=4)**
+**E0xx: se rechaza el registro y el proceso sigue (termina con RC=0)**
 
 | Código | Mensaje |
 |--------|---------|
@@ -79,7 +79,7 @@ en `errores.txt`, en `operaciones.csv`, en el resumen del listado y en el log.
 | E014 | registro fuera de secuencia por sucursal |
 | E015 | caracteres inválidos para la codificación indicada |
 
-**F0xx: se rechaza el archivo completo (RC=8)**
+**F0xx: error grave, se rechaza el archivo completo (RC=200)**
 
 | Código | Mensaje |
 |--------|---------|
@@ -105,14 +105,14 @@ detiene (panic) para que lo corrijas.
 ```
 OPEN entrada y salidas (en archivos .tmp)
   │
-READ header ── inválido ──► F003/F004, RC=8, se borran los .tmp
+READ header ── inválido ──► F003/F004, RC=200, se borran los .tmp
   │
-  ├─► READ detalle ──► ¿fin de archivo? ── sí ──► ¿trailer OK? ── no ──► F005/F007, RC=8
+  ├─► READ detalle ──► ¿fin de archivo? ── sí ──► ¿trailer OK? ── no ──► F005/F007, RC=200
   │        │ no                                       │ sí
   │        ├── ¿es TRL? ──► guardar trailer           ▼
   │        ▼                               último subtotal, total general,
   │   separar campos + validar             resumen de errores, CLOSE:
-  │        │                               renombrar .tmp ──► RC=0 o RC=4
+  │        │                               renombrar .tmp ──► RC=0
   │   ┌────┴──────────┐
   │ rechazado       aceptado
   │   │               │
@@ -132,7 +132,7 @@ flujo y la lista de archivos. Lo muestra `go doc`.
 ### `main.go`: programa principal
 Equivale a la PROCEDURE DIVISION.
 - `main()` lee los parámetros, inicia el log, valida los parámetros (F009), llama a `procesar` y
-  termina con RC 0, 4 u 8.
+  termina con RC 0 (aunque haya rechazos) o RC 200 (error grave).
 - `procesar()` hace todo el proceso:
   1. **Apertura:** abre la entrada y crea las 4 salidas como temporales `.tmp`.
   2. **Header:** el primer registro tiene que ser un header válido, con la fecha de proceso.

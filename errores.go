@@ -7,9 +7,10 @@ package main
 // el log. Asi se pueden contar, filtrar en Excel o documentar en un manual
 // ("E006 = fecha invalida") sin depender de como este redactado el texto.
 //
-//   E0xx  error de REGISTRO: se rechaza ese registro y el proceso sigue (RC=4).
-//   F0xx  error de ARCHIVO:  se rechaza el archivo entero, no se generan
-//         salidas y el programa termina con RC=8.
+//   E0xx  error de REGISTRO: se rechaza ese registro y el proceso sigue.
+//         El programa termina igual con RC=0.
+//   F0xx  error GRAVE de ARCHIVO: se rechaza el archivo entero, no se generan
+//         salidas y el programa termina con RC=200.
 //
 // Para ver el catalogo:  go run . -catalogo
 
@@ -131,7 +132,7 @@ func imprimirCatalogo(w io.Writer) {
 	sort.Strings(codigos)
 
 	fmt.Fprintln(w, "CATALOGO DE ERRORES")
-	fmt.Fprintln(w, "  E0xx = se rechaza el registro (RC=4)   F0xx = se rechaza el archivo (RC=8)")
+	fmt.Fprintln(w, "  E0xx = se rechaza el registro (RC=0)   F0xx = error grave, se rechaza el archivo (RC=200)")
 	fmt.Fprintln(w)
 	for _, c := range codigos {
 		fmt.Fprintf(w, "  %s  %s\n", c, catalogo[c])
