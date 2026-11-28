@@ -19,8 +19,14 @@ func detalle(legajo, nombre, suc, fecha, importe, tipo string) string {
 func header() string          { return fmt.Sprintf("%-60s", "HDR20261128") }
 func trailer(cant int) string { return fmt.Sprintf("%-60s", fmt.Sprintf("TRL%09d", cant)) }
 
-// correr graba las lineas en un archivo temporal y ejecuta el proceso.
+// correr graba las lineas en un archivo temporal y ejecuta el proceso
+// con los valores por defecto (ordenando por sucursal).
 func correr(t *testing.T, contenido []byte, cod Codificacion) (Estadisticas, string, error) {
+	t.Helper()
+	return correrCon(t, contenido, cod, true)
+}
+
+func correrCon(t *testing.T, contenido []byte, cod Codificacion, ordenar bool) (Estadisticas, string, error) {
 	t.Helper()
 	dir := t.TempDir()
 	ruta := filepath.Join(dir, "entrada.txt")
@@ -28,8 +34,58 @@ func correr(t *testing.T, contenido []byte, cod Codificacion) (Estadisticas, str
 		t.Fatal(err)
 	}
 	salida := filepath.Join(dir, "salida")
-	est, err := procesar(ruta, salida, 20, cod)
+	est, err := procesar(ruta, salida, 20, cod, ordenar)
 	return est, salida, err
+}
+
+// Entrada desordenada: 002, 001, 002, 001.
+var entradaDesordenada = lineas(
+	header(),
+	detalle("000201", "A", "002", "20261101", "10,00", "C"),
+	detalle("000101", "B", "001", "20261101", "20,00", "C"),
+	detalle("000202", "C", "002", "20261101", "30,00", "C"),
+	detalle("000102", "D", "001", "20261101", "40,00", "C"),
+	trailer(4),
+)
+
+func TestOrdenar(t *testing.T) {
+	est, salida, err := correrCon(t, entradaDesordenada, UTF8, true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if est.Aceptados != 4 || est.Rechazados != 0 {
+		t.Fatalf("ordenando no deberia haber rechazos: %+v", est)
+	}
+
+	// aceptados.txt sale por sucursal, respetando el orden original dentro
+	// de cada una (orden estable): B, D (suc 001) y despues A, C (suc 002).
+	b, _ := os.ReadFile(filepath.Join(salida, "aceptados.txt"))
+	var legajos []string
+	for _, l := range strings.Split(strings.TrimSpace(string(b)), "\n") {
+		legajos = append(legajos, l[:6])
+	}
+	if got := strings.Join(legajos, ","); got != "000101,000102,000201,000202" {
+		t.Errorf("orden de aceptados.txt = %s", got)
+	}
+
+	// El CSV conserva el orden original del archivo (lineas 2, 3, 4, 5).
+	csv, _ := os.ReadFile(filepath.Join(salida, "operaciones.csv"))
+	filas := strings.Split(strings.TrimSpace(string(csv)), "\n")
+	if !strings.HasPrefix(filas[1], "2;ACEPTADO;000201") || !strings.HasPrefix(filas[4], "5;ACEPTADO;000102") {
+		t.Errorf("el CSV deberia estar en el orden original:\n%s", csv)
+	}
+}
+
+func TestSinOrdenarExigeSecuencia(t *testing.T) {
+	est, _, err := correrCon(t, entradaDesordenada, UTF8, false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	// Se aceptan 000201 y 000202 (suc 002); 000101 y 000102 (suc 001) quedan
+	// fuera de secuencia porque vienen despues de una 002.
+	if est.Aceptados != 2 || est.RechazosPorCodigo[CodSecuencia] != 2 {
+		t.Errorf("se esperaban 2 aceptados y 2 %s: %+v", CodSecuencia, est)
+	}
 }
 
 func lineas(l ...string) []byte { return []byte(strings.Join(l, "\n") + "\n") }
