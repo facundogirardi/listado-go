@@ -5,6 +5,11 @@ Proceso batch en Go que lee un archivo plano de **ancho fijo**, valida sus regis
 control y salto de página**, además de un archivo de aceptados, un archivo de errores y un CSV
 con todas las operaciones.
 
+## Objetivo
+
+- Reproducir en Go un **proceso batch típico de mainframe**: lectura de ancho fijo, validaciones con códigos de error, orden por sucursal y listado con corte de control.
+- Servir de referencia para migrar procesos COBOL/Natural a Go con el mismo comportamiento y los mismos códigos de retorno.
+
 ## Contenido
 
 - [Inicio rápido](#inicio-rápido)
@@ -492,7 +497,27 @@ go test -v
   salto de página que interpretan las impresoras.
 - **Importes:** se guardan en centavos dentro de un entero, por lo que las sumas son exactas.
 
+## Flujo de trabajo con Git
+
+- `main` es la rama estable: siempre compila y pasa los tests.
+- Cada cambio se hace en una rama corta que sale de `main`, con un prefijo según el tipo: `feat/`, `fix/`, `docs/` o `chore/`.
+- Los commits son chicos y describen qué cambia y por qué (por ejemplo, `fix: redondeo de importes negativos`).
+- Se abre un Pull Request contra `main`. GitHub Actions corre `gofmt`, `go vet`, los tests con `-race` y el build. Se mergea solo con el CI en verde.
+
+```bash
+git switch main && git pull
+git switch -c feat/mi-cambio
+# cambios + tests; antes de subir, lo mismo que corre el CI:
+gofmt -l .          # no tiene que listar nada
+go vet ./...
+go test -race ./...
+git add -A && git commit -m "feat: descripción del cambio"
+git push -u origin feat/mi-cambio
+gh pr create --fill
+```
+
 <!-- portfolio:start -->
+
 ---
 
 ### Más proyectos
